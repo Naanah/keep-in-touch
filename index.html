@@ -8,6 +8,10 @@
     name="description"
     content="A calm, privacy-friendly call rotation reminder for elders, family, and friends — a few calls at a time."
   />
+  <meta name="theme-color" content="#496553" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Keep in Touch" />
   <meta property="og:title" content="Keep in Touch — Call Rotation Reminder" />
   <meta
     property="og:description"
@@ -15,6 +19,8 @@
   />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -45,7 +51,17 @@
           A gentle rotation for elders, family, and friends — a few calls at a time.
         </p>
       </div>
-      <div>
+      <div class="header-actions">
+        <button id="installAppBtn" type="button" class="btn btn--surface hidden">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+            />
+          </svg>
+          Install App
+        </button>
         <button id="openAddModalBtn" type="button" class="btn btn--primary">
           <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -194,7 +210,7 @@
 
     <!-- Footer / Settings & Backup -->
     <footer class="app-footer">
-      <p>Saved automatically in your browser’s local storage. No account needed.</p>
+      <p>Saved automatically in your browser’s local storage. Works offline — no account needed.</p>
       <div class="footer-actions">
         <button id="exportBtn" type="button" class="btn--link">Export Backup (JSON)</button>
         <label class="file-label">
@@ -254,12 +270,12 @@
           </div>
           <div>
             <label for="personPhone" class="field-label">
-              Phone <span class="field-optional">(optional)</span>
+              Phone <span class="field-optional">(with country code for WhatsApp)</span>
             </label>
             <input
               id="personPhone"
               type="tel"
-              placeholder="+1 555 0199"
+              placeholder="+90 555 123 4567"
               class="input field-full"
             />
           </div>
@@ -295,6 +311,45 @@
     </div>
   </div>
 
+  <!-- Call History Modal -->
+  <div
+    id="historyModal"
+    class="modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="historyModalTitle"
+  >
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="historyModalTitle" class="modal-title">Call History</h2>
+          <p id="historyModalSubtitle" class="modal-subtitle"></p>
+        </div>
+        <button id="closeHistoryBtn" type="button" class="modal-close" aria-label="Close history">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="historyLogForm" class="history-form">
+        <input type="hidden" id="historyContactId" />
+        <label for="historyNoteInput" class="field-label">Log a call with a quick note</label>
+        <div class="history-form__row">
+          <input
+            id="historyNoteInput"
+            type="text"
+            placeholder="e.g., Talked 20 min — doing well!"
+            class="input field-full"
+          />
+          <button type="submit" class="btn btn--primary btn--sm">Log Call</button>
+        </div>
+      </form>
+
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </div>
+
   <!-- Custom Confirm Modal -->
   <div
     id="confirmModal"
@@ -313,9 +368,10 @@
     </div>
   </div>
 
-  <!-- Toast Notification -->
+  <!-- Toast Notification (with optional Undo action) -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite">
     <span id="toastText"></span>
+    <button id="toastActionBtn" type="button" class="toast__action hidden"></button>
   </div>
 </body>
 </html>

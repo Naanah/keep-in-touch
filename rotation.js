@@ -1,5 +1,5 @@
 /**
- * Keep in Touch — Pure rotation, scheduling, and sanitization logic.
+ * Keep in Touch — Pure rotation, scheduling, call history, and sanitization logic.
  * Works both directly in the browser (window.KeepInTouchRotation) and in Node tests.
  */
 (function (root, factory) {
@@ -12,6 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const STORAGE_KEY = 'keep_in_touch_v1';
   const MS_PER_DAY = 86400000;
+  const MAX_HISTORY = 50;
 
   const PRIORITY_CONFIG = Object.freeze({
     high: {
@@ -136,7 +137,6 @@
 
   /**
    * Computes selection weight for an overdue/due contact.
-   * Higher priority and more overdue days increase selection probability without making it rigid.
    */
   function getSelectionWeight(contact, now = new Date()) {
     const pRank = getPriorityConfig(contact.priority).rank;
@@ -200,6 +200,80 @@
     return String(phone || '').replace(/[^\d+*#()-]/g, '');
   }
 
+  /**
+   * Extracts digits suitable for a https://wa.me/<digits> link (min 7 digits).
+   */
+  function sanitizeWhatsAppDigits(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    return digits.length >= 7 ? digits : '';
+  }
+
+  function sanitizeCallHistory(rawHistory, fallbackLastCalled = null) {
+    const entries = [];
+    if (Array.isArray(rawHistory)) {
+      for (const item of rawHistory) {
+        if (!item || typeof item !== 'object' || !item.at) continue;
+        const parsed = new Date(item.at);
+        if (Number.isNaN(parsed.getTime())) continue;
+        entries.push({
+          at: parsed.toISOString(),
+          note: String(item.note || '').trim(),
+        });
+      }
+    }
+
+    if (entries.length === 0 && fallbackLastCalled) {
+      const parsed = new Date(fallbackLastCalled);
+      if (!Number.isNaN(parsed.getTime())) {
+        entries.push({ at: parsed.toISOString(), note: '' });
+      }
+    }
+
+    entries.sort((a, b) => new Date(b.at) - new Date(a.at));
+    return entries.slice(0, MAX_HISTORY);
+  }
+
+  function syncLastCalledFromHistory(contact) {
+    const history = Array.isArray(contact.callHistory) ? contact.callHistory : [];
+    history.sort((a, b) => new Date(b.at) - new Date(a.at));
+    contact.callHistory = history.slice(0, MAX_HISTORY);
+    contact.lastCalled = contact.callHistory.length > 0 ? contact.callHistory[0].at : null;
+    return contact;
+  }
+
+  /**
+   * Records a call entry on a contact, updates lastCalled, and returns an undo snapshot.
+   */
+  function recordCall(contact, options = {}) {
+    const prevLastCalled = contact.lastCalled || null;
+    const prevHistory = Array.isArray(contact.callHistory)
+      ? contact.callHistory.map((e) => ({ ...e }))
+      : [];
+
+    const atDate = options.at ? new Date(options.at) : new Date();
+    const iso = Number.isNaN(atDate.getTime()) ? new Date().toISOString() : atDate.toISOString();
+    const note = String(options.note || '').trim();
+
+    contact.callHistory = [{ at: iso, note }, ...prevHistory];
+    syncLastCalledFromHistory(contact);
+
+    return { prevLastCalled, prevHistory };
+  }
+
+  function removeCallEntry(contact, index) {
+    if (!Array.isArray(contact.callHistory)) return contact;
+    if (index < 0 || index >= contact.callHistory.length) return contact;
+    contact.callHistory.splice(index, 1);
+    return syncLastCalledFromHistory(contact);
+  }
+
+  function updateCallNote(contact, index, note) {
+    if (!Array.isArray(contact.callHistory)) return contact;
+    if (index < 0 || index >= contact.callHistory.length) return contact;
+    contact.callHistory[index].note = String(note || '').trim();
+    return contact;
+  }
+
   function sanitizeContact(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const name = String(raw.name || '').trim();
@@ -209,13 +283,16 @@
       ? raw.priority
       : 'medium';
 
-    let lastCalled = null;
+    let fallbackLastCalled = null;
     if (raw.lastCalled) {
       const parsed = new Date(raw.lastCalled);
       if (!Number.isNaN(parsed.getTime())) {
-        lastCalled = parsed.toISOString();
+        fallbackLastCalled = parsed.toISOString();
       }
     }
+
+    const callHistory = sanitizeCallHistory(raw.callHistory, fallbackLastCalled);
+    const lastCalled = callHistory.length > 0 ? callHistory[0].at : fallbackLastCalled;
 
     return {
       id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : generateId(),
@@ -225,6 +302,7 @@
       priority,
       note: String(raw.note || '').trim(),
       lastCalled,
+      callHistory,
       isSample: Boolean(raw.isSample),
     };
   }
@@ -255,6 +333,11 @@
   }
 
   function createSampleContacts(now = new Date()) {
+    const t10 = daysAgoISO(10, now);
+    const t17 = daysAgoISO(17, now);
+    const t5 = daysAgoISO(5, now);
+    const t31 = daysAgoISO(31, now);
+
     return [
       {
         id: generateId(),
@@ -263,7 +346,8 @@
         phone: '',
         priority: 'high',
         note: 'Ask how her garden and knee are doing. Loves morning calls.',
-        lastCalled: daysAgoISO(10, now),
+        lastCalled: t10,
+        callHistory: [{ at: t10, note: 'Talked about her tomatoes and Sunday tea.' }],
         isSample: true,
       },
       {
@@ -273,7 +357,8 @@
         phone: '',
         priority: 'medium',
         note: 'Check in about the upcoming family dinner.',
-        lastCalled: daysAgoISO(17, now),
+        lastCalled: t17,
+        callHistory: [{ at: t17, note: 'Quick catch-up before the weekend.' }],
         isSample: true,
       },
       {
@@ -284,6 +369,7 @@
         priority: 'normal',
         note: 'Catch up on his new apartment.',
         lastCalled: null,
+        callHistory: [],
         isSample: true,
       },
       {
@@ -293,7 +379,8 @@
         phone: '',
         priority: 'medium',
         note: 'Share photos from last weekend.',
-        lastCalled: daysAgoISO(5, now),
+        lastCalled: t5,
+        callHistory: [{ at: t5, note: 'Spoke for 15 mins — promised to send family photos.' }],
         isSample: true,
       },
       {
@@ -303,7 +390,8 @@
         phone: '',
         priority: 'casual',
         note: 'See how her new job is going.',
-        lastCalled: daysAgoISO(31, now),
+        lastCalled: t31,
+        callHistory: [{ at: t31, note: 'Congratulated her on starting the new role.' }],
         isSample: true,
       },
     ];
@@ -311,6 +399,7 @@
 
   return {
     STORAGE_KEY,
+    MAX_HISTORY,
     PRIORITY_CONFIG,
     generateId,
     toLocalDayNumber,
@@ -328,6 +417,12 @@
     pickWeightedRandom,
     resizeWeeklyBatch,
     sanitizePhoneHref,
+    sanitizeWhatsAppDigits,
+    sanitizeCallHistory,
+    syncLastCalledFromHistory,
+    recordCall,
+    removeCallEntry,
+    updateCallNote,
     sanitizeContact,
     sanitizeImportedState,
     createSampleContacts,

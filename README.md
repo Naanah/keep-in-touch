@@ -15,19 +15,26 @@ Instead of nagging you with everyone at once, **Keep in Touch** picks a small, w
   - **Normal** — every 3 weeks (21 days)
   - **Casual** — every 4 weeks (28 days)
 - **Weighted Random Rotation:** Higher-priority and longer-overdue contacts are weighted more heavily while still feeling natural and varied.
+- **One-Tap Undo & Call History Log:** Accidentally tapped *Mark Called*? Tap **Undo** right in the toast. Open any person's **History** to log calls with notes and review past check-ins.
+- **Direct Call & WhatsApp Links:** Add a phone number (with country code) to get one-tap **Call** (`tel:`) and **WhatsApp** (`wa.me`) buttons right on the card.
+- **Installable PWA & Offline Support:** Install **Keep in Touch** directly to your phone's home screen and use it offline via the built-in service worker.
 - **Everyone Directory:** Filter by *All*, *Overdue / Ready*, or *On Cooldown*, search by name/relationship/note, sort by due date/priority/name, and track cooldown progress bars.
 - **Private & Local-First:** Everything is stored in `localStorage` with one-click JSON backup export/import—no account, no backend, no tracking.
-- **Zero Build Step:** Plain HTML, CSS, and vanilla JavaScript ready to open locally or deploy directly to GitHub Pages.
 
 ## Project Structure
 
 ```text
 keep-in-touch/
-├── index.html             # App markup & accessible modals
+├── index.html             # App markup, PWA meta tags & accessible modals
 ├── styles.css             # Warm cream/sage design system & responsive layout
-├── rotation.js            # Pure date math, weighted picker & backup sanitization
-├── app.js                 # UI controller & localStorage persistence
-├── favicon.svg            # App icon
+├── rotation.js            # Pure date math, weighted picker, history & sanitization
+├── app.js                 # UI controller, localStorage persistence & PWA hooks
+├── manifest.webmanifest   # Installable web app manifest
+├── sw.js                  # Offline-capable service worker
+├── favicon.svg            # SVG app icon
+├── icons/
+│   ├── icon-192.png       # Home screen / PWA icon (192x192)
+│   └── icon-512.png       # Splash / PWA icon (512x512)
 ├── tests/
 │   └── rotation.test.js   # Zero-dependency Node unit tests
 └── .nojekyll              # Serves static assets directly on GitHub Pages

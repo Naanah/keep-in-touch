@@ -51,36 +51,76 @@ test('resizeWeeklyBatch preserves existing due picks when growing or shrinking',
     { id: 'd', name: 'D', priority: 'high', lastCalled: R.daysAgoISO(2, NOW) }, // on cooldown
   ];
 
-  // Growing from 2 to 3 keeps ['a', 'b'] and adds 'c' (ignoring 'd' on cooldown)
   const grown = R.resizeWeeklyBatch(contacts, ['a', 'b', 'd'], 3, () => 0.1, NOW);
   assert.deepEqual(grown, ['a', 'b', 'c']);
 
-  // Shrinking from 3 to 1 preserves the first pick
   const shrunk = R.resizeWeeklyBatch(contacts, ['a', 'b', 'c'], 1, () => 0.1, NOW);
   assert.deepEqual(shrunk, ['a']);
 });
 
-test('sanitizeImportedState cleans malformed entries and drops invalid IDs', () => {
+test('sanitizeImportedState migrates legacy lastCalled into callHistory and drops invalid entries', () => {
   const result = R.sanitizeImportedState({
     batchSize: 99,
     weeklyIds: ['k1', 'missing-id', 'k1'],
     contacts: [
-      { id: 'k1', name: '  Grandma  ', priority: 'high', lastCalled: '2026-12-20T00:00:00Z' },
+      { id: 'k1', name: '  Grandma  ', priority: 'high', lastCalled: '2026-12-20T00:00:00.000Z' },
       { id: 'k1', name: 'Duplicate ID', priority: 'unknown-tier', lastCalled: 'not-a-date' },
-      { id: 'blank', name: '   ' }, // dropped
+      { id: 'blank', name: '   ' },
     ],
   });
 
   assert.equal(result.batchSize, 5);
   assert.equal(result.contacts.length, 2);
   assert.equal(result.contacts[0].name, 'Grandma');
+  assert.equal(result.contacts[0].callHistory.length, 1);
+  assert.equal(result.contacts[0].callHistory[0].at, '2026-12-20T00:00:00.000Z');
   assert.equal(result.contacts[1].priority, 'medium');
   assert.equal(result.contacts[1].lastCalled, null);
+  assert.deepEqual(result.contacts[1].callHistory, []);
   assert.notEqual(result.contacts[0].id, result.contacts[1].id);
   assert.deepEqual(result.weeklyIds, ['k1']);
 });
 
-test('sanitizePhoneHref strips unsafe characters while keeping dialable symbols', () => {
+test('recordCall, undo snapshot, and removeCallEntry keep lastCalled in sync', () => {
+  const contact = {
+    id: '1',
+    name: 'Aunt Zeynep',
+    priority: 'medium',
+    lastCalled: '2026-12-01T10:00:00.000Z',
+    callHistory: [{ at: '2026-12-01T10:00:00.000Z', note: 'First call' }],
+  };
+
+  const snapshot = R.recordCall(contact, {
+    at: '2026-12-27T11:00:00.000Z',
+    note: '  Chatted about winter plans  ',
+  });
+
+  assert.equal(contact.callHistory.length, 2);
+  assert.equal(contact.lastCalled, '2026-12-27T11:00:00.000Z');
+  assert.equal(contact.callHistory[0].note, 'Chatted about winter plans');
+
+  // Remove the newest entry -> falls back to Dec 1
+  R.removeCallEntry(contact, 0);
+  assert.equal(contact.callHistory.length, 1);
+  assert.equal(contact.lastCalled, '2026-12-01T10:00:00.000Z');
+
+  // Remove the last remaining entry -> lastCalled becomes null
+  R.removeCallEntry(contact, 0);
+  assert.equal(contact.callHistory.length, 0);
+  assert.equal(contact.lastCalled, null);
+
+  // Restoring undo snapshot brings back original state
+  contact.lastCalled = snapshot.prevLastCalled;
+  contact.callHistory = snapshot.prevHistory;
+  assert.equal(contact.lastCalled, '2026-12-01T10:00:00.000Z');
+  assert.equal(contact.callHistory.length, 1);
+});
+
+test('sanitizePhoneHref and sanitizeWhatsAppDigits format links safely', () => {
   assert.equal(R.sanitizePhoneHref('+90 (555) 123-4567'), '+90(555)123-4567');
   assert.equal(R.sanitizePhoneHref('javascript:alert(1)'), '(1)');
+
+  assert.equal(R.sanitizeWhatsAppDigits('+90 (555) 123-4567'), '905551234567');
+  assert.equal(R.sanitizeWhatsAppDigits('12345'), '');
+  assert.equal(R.sanitizeWhatsAppDigits(''), '');
 });
