@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keep in Touch — Call Rotation Reminder</title>
+  <meta
+    name="description"
+    content="A calm, privacy-friendly call rotation reminder for elders, family, and friends — a few calls at a time."
+  />
+  <meta property="og:title" content="Keep in Touch — Call Rotation Reminder" />
+  <meta
+    property="og:description"
+    content="A gentle rotation for calling elders, family, and friends without feeling overwhelmed."
+  />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="rotation.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div>
+        <div class="eyebrow">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"
+            />
+          </svg>
+          Call Rotation Reminder
+        </div>
+        <h1 class="app-title">Keep in Touch</h1>
+        <p class="app-subtitle">
+          A gentle rotation for elders, family, and friends — a few calls at a time.
+        </p>
+      </div>
+      <div>
+        <button id="openAddModalBtn" type="button" class="btn btn--primary">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          Add Person
+        </button>
+      </div>
+    </header>
+
+    <!-- Sample Data Notice -->
+    <div id="sampleBanner" class="sample-banner hidden" role="status">
+      <span>Showing sample contacts so you can try out the rotation.</span>
+      <div class="sample-banner__actions">
+        <button id="clearSamplesBtn" type="button" class="btn btn--surface btn--sm">
+          Clear Samples
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Stats Bar -->
+    <section aria-label="Call rotation summary" class="stats-grid">
+      <div class="stat-card">
+        <p class="stat-card__label">Due Now</p>
+        <p id="statDue" class="stat-card__value stat-card__value--due">0</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">On Cooldown</p>
+        <p id="statCooldown" class="stat-card__value stat-card__value--cooldown">0</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">Total People</p>
+        <p id="statTotal" class="stat-card__value">0</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-card__label">Called This Week</p>
+        <p id="statCalledWeek" class="stat-card__value">0</p>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" aria-label="View switcher" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        aria-selected="true"
+        data-tab="week"
+        class="tab-btn tab-btn--active"
+      >
+        This Week
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected="false"
+        data-tab="everyone"
+        class="tab-btn"
+      >
+        Everyone
+      </button>
+    </nav>
+
+    <!-- TAB 1: THIS WEEK'S CALLS -->
+    <main id="tabWeek" class="stack">
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <h2 class="panel__title">This Week’s Focus</h2>
+            <p id="weekSubtitle" class="panel__subtitle">
+              A small, calm batch picked from people who are ready for a check-in.
+            </p>
+          </div>
+          <div class="panel__controls">
+            <label for="batchSizeSelect" class="control-label">
+              <span>Batch size:</span>
+              <select id="batchSizeSelect" class="select">
+                <option value="1">1 person</option>
+                <option value="2">2 people</option>
+                <option value="3" selected>3 people</option>
+                <option value="4">4 people</option>
+                <option value="5">5 people</option>
+              </select>
+            </label>
+            <button id="shuffleListBtn" type="button" class="btn btn--secondary">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"
+                />
+              </svg>
+              Shuffle List
+            </button>
+          </div>
+        </div>
+
+        <div id="weeklyListContainer" class="weekly-grid"></div>
+      </section>
+
+      <!-- Gentle Upcoming Preview -->
+      <section class="upcoming-panel">
+        <div class="upcoming-panel__head">
+          <h3 class="upcoming-panel__title">Next Coming Off Cooldown</h3>
+          <button id="goToEveryoneBtn" type="button" class="upcoming-panel__link">
+            View everyone →
+          </button>
+        </div>
+        <div id="upcomingPreview" class="chip-list"></div>
+      </section>
+    </main>
+
+    <!-- TAB 2: EVERYONE / DIRECTORY -->
+    <section id="tabEveryone" class="hidden" aria-label="All contacts">
+      <div class="panel">
+        <div class="directory-toolbar">
+          <div class="filter-group" role="group" aria-label="Filter contacts">
+            <button type="button" data-filter="all" class="filter-btn filter-btn--active">
+              All
+            </button>
+            <button type="button" data-filter="due" class="filter-btn">
+              Overdue / Ready
+            </button>
+            <button type="button" data-filter="waiting" class="filter-btn">
+              On Cooldown
+            </button>
+          </div>
+
+          <div class="search-sort">
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="Search name or relationship..."
+              class="input search-input"
+              aria-label="Search contacts"
+            />
+            <select id="sortSelect" class="select" aria-label="Sort contacts">
+              <option value="due">Sort: Next Due Date</option>
+              <option value="priority">Sort: Priority</option>
+              <option value="name">Sort: Name (A–Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="directoryContainer" class="directory-list"></div>
+      </div>
+    </section>
+
+    <!-- Footer / Settings & Backup -->
+    <footer class="app-footer">
+      <p>Saved automatically in your browser’s local storage. No account needed.</p>
+      <div class="footer-actions">
+        <button id="exportBtn" type="button" class="btn--link">Export Backup (JSON)</button>
+        <label class="file-label">
+          Import Backup
+          <input id="importInput" type="file" accept="application/json" class="hidden" />
+        </label>
+        <button id="clearAllBtn" type="button" class="btn--link btn--link-danger">
+          Clear All Data
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Add / Edit Person Modal -->
+  <div
+    id="personModal"
+    class="modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modalTitle" class="modal-title">Add a Person</h2>
+        <button id="closeModalBtn" type="button" class="modal-close" aria-label="Close modal">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="personForm" class="form-stack">
+        <input type="hidden" id="editPersonId" />
+
+        <div>
+          <label for="personName" class="field-label">
+            Name <span class="field-required">*</span>
+          </label>
+          <input
+            id="personName"
+            type="text"
+            required
+            placeholder="e.g., Grandma Ayşe"
+            class="input field-full"
+          />
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label for="personRelationship" class="field-label">Relationship</label>
+            <input
+              id="personRelationship"
+              type="text"
+              placeholder="e.g., Elder, Aunt, Friend"
+              class="input field-full"
+            />
+          </div>
+          <div>
+            <label for="personPhone" class="field-label">
+              Phone <span class="field-optional">(optional)</span>
+            </label>
+            <input
+              id="personPhone"
+              type="tel"
+              placeholder="+1 555 0199"
+              class="input field-full"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="personPriority" class="field-label">Priority / Call Frequency</label>
+          <select id="personPriority" class="select field-full">
+            <option value="high">High — Every 1 week (7 days)</option>
+            <option value="medium" selected>Medium — Every 2 weeks (14 days)</option>
+            <option value="normal">Normal — Every 3 weeks (21 days)</option>
+            <option value="casual">Casual — Every 4 weeks (28 days)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="personNote" class="field-label">
+            Short Note <span class="field-optional">(optional)</span>
+          </label>
+          <textarea
+            id="personNote"
+            rows="2"
+            placeholder="e.g., Ask about her knee, best time is Sunday afternoon"
+            class="textarea"
+          ></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelModalBtn" class="btn btn--ghost">Cancel</button>
+          <button type="submit" class="btn btn--primary">Save Person</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div
+    id="confirmModal"
+    class="modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirmTitle"
+  >
+    <div class="modal-card modal-card--sm">
+      <h3 id="confirmTitle" class="modal-title">Are you sure?</h3>
+      <p id="confirmMessage" class="modal-message"></p>
+      <div class="modal-footer">
+        <button id="confirmCancelBtn" type="button" class="btn btn--ghost">Cancel</button>
+        <button id="confirmOkBtn" type="button" class="btn btn--danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toastText"></span>
+  </div>
+</body>
+</html>
